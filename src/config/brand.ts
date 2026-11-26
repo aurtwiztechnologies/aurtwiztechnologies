@@ -8,12 +8,5 @@ export const BRAND_CONFIG = {
   isMultiTenant: false,
   copyrightYear: 2026,
   supportEmail: "internal-ops@aurtwiz.com",
-  adminUser: {
-    name: "Alex Vance",
-    email: "alex@aurtwiz.com",
-    role: "Super Admin",
-    division: "Executive Operations",
-    initials: "AV",
-  },
 } as const;
 

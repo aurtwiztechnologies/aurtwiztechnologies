@@ -8,12 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Layers,
-  Users,
   FolderKanban,
   CheckSquare,
-  Building2,
   TrendingUp,
-  ArrowRight,
   Shield,
   Plus,
 } from "lucide-react";

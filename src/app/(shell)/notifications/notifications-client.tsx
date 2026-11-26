@@ -10,12 +10,6 @@ import {
   Bell,
   Check,
   CheckCheck,
-  Calendar,
-  Layers,
-  Shield,
-  FileText,
-  Clock,
-  Sparkles,
 } from "lucide-react";
 import {
   markNotificationAsRead,

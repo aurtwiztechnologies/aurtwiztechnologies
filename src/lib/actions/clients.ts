@@ -36,6 +36,22 @@ export async function getClients(params?: {
   }
 }
 
+export async function getClientById(id: string): Promise<ClientRow | null> {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from("clients")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (error) return null;
+    return (data as ClientRow) || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function createClient(formData: {
   company_name: string;
   contact_person: string;

@@ -26,7 +26,6 @@ import {
 import {
   UserPlus,
   Search,
-  Filter,
   ArrowRightCircle,
   Building2,
   Mail,
@@ -36,8 +35,9 @@ import {
   CheckCircle2,
   Clock,
   CalendarClock,
-  Sparkles,
+  Download,
 } from "lucide-react";
+import { downloadCsv } from "@/lib/utils";
 import {
   createLead,
   updateLeadStatus,
@@ -260,10 +260,47 @@ export function LeadsClient({
         breadcrumbs={[{ label: "Business" }, { label: "Leads", current: true }]}
         badge={<Badge variant="outline">Pipeline Stage 1</Badge>}
         actions={
-          <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
-            <UserPlus className="h-4 w-4" />
-            Add New Lead
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() =>
+                downloadCsv(
+                  "aurtwiz-leads-export.csv",
+                  [
+                    "First Name",
+                    "Last Name",
+                    "Email",
+                    "Phone",
+                    "Company",
+                    "Division",
+                    "Status",
+                    "Est. Value",
+                    "Source",
+                  ],
+                  filteredLeads.map((lead) => [
+                    lead.first_name,
+                    lead.last_name,
+                    lead.email,
+                    lead.phone || "",
+                    lead.company_name || "",
+                    divisions.find((d) => d.id === lead.division_id)?.short_name || "",
+                    lead.status,
+                    lead.estimated_value ?? 0,
+                    lead.source || "",
+                  ])
+                )
+              }
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </Button>
+            <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
+              <UserPlus className="h-4 w-4" />
+              Add New Lead
+            </Button>
+          </div>
         }
       />
 

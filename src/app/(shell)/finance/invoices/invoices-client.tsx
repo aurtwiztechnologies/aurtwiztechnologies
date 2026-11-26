@@ -22,13 +22,13 @@ import {
   FileText,
   Plus,
   Search,
-  DollarSign,
   CheckCircle2,
   AlertCircle,
   Calendar,
   Building2,
   Clock,
   ArrowUpRight,
+  Printer,
 } from "lucide-react";
 import {
   createInvoice,
@@ -55,6 +55,7 @@ export function InvoicesClient({
   projects,
 }: InvoicesClientProps) {
   const [invoices, setInvoices] = useState<InvoiceRow[]>(initialInvoices);
+  const [previewInvoice, setPreviewInvoice] = useState<InvoiceRow | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDivision, setSelectedDivision] = useState<string>("all");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
@@ -374,13 +375,25 @@ export function InvoicesClient({
                     </RoleGuard>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Link
-                      href="/finance/payments"
-                      className="text-xs px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors inline-flex items-center gap-1"
-                    >
-                      Payments
-                      <ArrowUpRight className="h-3 w-3" />
-                    </Link>
+                    <div className="inline-flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setPreviewInvoice(inv)}
+                        className="h-7 px-2 text-xs text-zinc-300 gap-1"
+                        title="Printable Invoice Sheet"
+                      >
+                        <Printer className="h-3 w-3" />
+                        Print
+                      </Button>
+                      <Link
+                        href="/finance/payments"
+                        className="text-xs px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors inline-flex items-center gap-1"
+                      >
+                        Payments
+                        <ArrowUpRight className="h-3 w-3" />
+                      </Link>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -527,6 +540,98 @@ export function InvoicesClient({
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* PRINTABLE INVOICE SHEET MODAL */}
+      <Modal
+        isOpen={!!previewInvoice}
+        onClose={() => setPreviewInvoice(null)}
+        title={previewInvoice ? `Invoice ${previewInvoice.invoice_number}` : "Invoice Statement"}
+        description="Official Aurtwiz Technologies billing statement — print or save to PDF."
+        size="lg"
+      >
+        {previewInvoice && (
+          <div className="space-y-5">
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-6 space-y-6 print:border-0 print:bg-white print:text-black">
+              <div className="flex items-start justify-between border-b border-zinc-800 pb-4">
+                <div>
+                  <div className="text-lg font-bold tracking-tight text-zinc-100">
+                    AURTWIZ TECHNOLOGIES
+                  </div>
+                  <div className="text-xs text-zinc-400">
+                    {getDivisionName(previewInvoice.division_id)} Division
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-xs uppercase tracking-wider text-zinc-500">Invoice No.</div>
+                  <div className="font-mono text-sm font-bold text-blue-400">
+                    {previewInvoice.invoice_number}
+                  </div>
+                  <Badge variant="outline" className="mt-1 uppercase text-[10px]">
+                    {previewInvoice.status}
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 text-xs">
+                <div>
+                  <div className="text-zinc-500 uppercase tracking-wider mb-1">Billed To</div>
+                  <div className="font-semibold text-zinc-100 text-sm">
+                    {getClientName(previewInvoice.client_id)}
+                  </div>
+                </div>
+                <div className="text-right space-y-1">
+                  <div>
+                    <span className="text-zinc-500">Issue Date: </span>
+                    <span className="text-zinc-200 font-mono">{previewInvoice.issue_date}</span>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500">Due Date: </span>
+                    <span className="text-zinc-200 font-mono">{previewInvoice.due_date}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-b border-zinc-800 py-4 space-y-2 text-sm">
+                <div className="flex justify-between text-zinc-300">
+                  <span>Services & Deliverables Subtotal</span>
+                  <span className="font-mono">
+                    ${previewInvoice.subtotal.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between text-zinc-400">
+                  <span>Tax / GST</span>
+                  <span className="font-mono">
+                    ${(previewInvoice.tax || 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between text-base font-bold text-zinc-100 pt-2 border-t border-zinc-800/70">
+                  <span>Total Amount Due (USD)</span>
+                  <span className="font-mono text-emerald-400">
+                    ${previewInvoice.total_amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+
+              {previewInvoice.notes && (
+                <div className="text-xs text-zinc-400">
+                  <div className="font-semibold text-zinc-300 mb-1">Payment Instructions / Notes</div>
+                  <p>{previewInvoice.notes}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 print:hidden">
+              <Button variant="outline" onClick={() => setPreviewInvoice(null)}>
+                Close
+              </Button>
+              <Button onClick={() => window.print()} className="gap-1.5">
+                <Printer className="h-4 w-4" />
+                Print / Save PDF
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

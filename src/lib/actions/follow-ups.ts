@@ -3,6 +3,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { logActivity } from "./activity";
+import { createUserNotification } from "./notifications";
 import type { Database, FollowUpChannel, FollowUpStatus } from "@/types/database";
 
 export type FollowUpRow = Database["public"]["Tables"]["follow_ups"]["Row"];
@@ -131,6 +132,16 @@ export async function createFollowUp(formData: {
       divisionId: followUp.division_id,
       metadata: { title: followUp.title, scheduled_at: followUp.scheduled_at },
     });
+
+    if (followUp.assigned_to) {
+      await createUserNotification({
+        userId: followUp.assigned_to,
+        title: "Follow-Up Scheduled",
+        message: `${followUp.channel.toUpperCase()}: ${followUp.title}`,
+        link: "/follow-ups",
+        type: "task",
+      });
+    }
 
     revalidatePath("/follow-ups");
     revalidatePath("/leads");

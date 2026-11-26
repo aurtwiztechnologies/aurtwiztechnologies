@@ -3,6 +3,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { logActivity } from "./activity";
+import { createUserNotification } from "./notifications";
 import type { Database, TaskStatus, TaskPriority } from "@/types/database";
 
 export type TaskRow = Database["public"]["Tables"]["tasks"]["Row"];
@@ -80,6 +81,16 @@ export async function createTask(formData: {
       divisionId: task.division_id,
       metadata: { task_title: task.title, project_id: task.project_id },
     });
+
+    if (task.assigned_to) {
+      await createUserNotification({
+        userId: task.assigned_to,
+        title: "New Task Assigned",
+        message: `You were assigned "${task.title}".`,
+        link: "/tasks",
+        type: "task",
+      });
+    }
 
     revalidatePath("/tasks");
     revalidatePath("/projects");

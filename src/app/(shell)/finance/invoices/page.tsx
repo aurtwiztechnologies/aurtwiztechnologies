@@ -3,6 +3,7 @@ import { getInvoices } from "@/lib/actions/finance";
 import { getClients } from "@/lib/actions/clients";
 import { getDbDivisions } from "@/lib/actions/divisions";
 import { getProjects } from "@/lib/actions/projects";
+import { requireRouteRole } from "@/lib/auth/route-guard";
 import { InvoicesClient } from "./invoices-client";
 
 export const metadata = {
@@ -11,6 +12,13 @@ export const metadata = {
 };
 
 export default async function InvoicesPage() {
+  await requireRouteRole([
+    "super_admin",
+    "finance_manager",
+    "division_head",
+    "project_manager",
+  ]);
+
   const [invoices, clients, divisions, projects] = await Promise.all([
     getInvoices(),
     getClients({ status: "all" }),

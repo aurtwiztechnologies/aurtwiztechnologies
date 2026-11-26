@@ -34,6 +34,22 @@ export async function getProjects(params?: {
   }
 }
 
+export async function getProjectById(id: string): Promise<ProjectRow | null> {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from("projects")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (error) return null;
+    return (data as ProjectRow) || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function createProject(formData: {
   code: string;
   title: string;

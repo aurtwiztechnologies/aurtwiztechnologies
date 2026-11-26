@@ -8,14 +8,12 @@ import { DIVISIONS } from "@/config/divisions";
 import { BRAND_CONFIG } from "@/config/brand";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getActivityLogs } from "@/lib/actions/activity";
+import { getRangeCutoffIso } from "@/lib/utils";
 import {
   Layers,
   TrendingUp,
   FolderKanban,
-  CheckCircle2,
   Shield,
-  Users,
-  CreditCard,
   Building2,
   Clock,
   ArrowRight,
@@ -26,7 +24,20 @@ import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
+type DashboardRange = "7d" | "30d" | "all";
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string; error?: string }>;
+}) {
+  const resolvedParams = await searchParams;
+  const activeRange: DashboardRange =
+    resolvedParams.range === "7d" || resolvedParams.range === "30d" ? resolvedParams.range : "all";
+  const isUnauthorizedRedirect = resolvedParams.error === "unauthorized";
+
+  const cutoffIso = getRangeCutoffIso(activeRange);
+
   const totalServices = DIVISIONS.reduce((acc, d) => acc + d.services.length, 0); // Exactly 31 services
 
   let clientsCount = 0;
@@ -38,12 +49,26 @@ export default async function DashboardPage() {
   try {
     const supabase = await createServerSupabaseClient();
 
+    let clientsQuery = supabase.from("clients").select("*", { count: "exact", head: true });
+    let leadsQuery = supabase.from("leads").select("*", { count: "exact", head: true }).neq("status", "lost");
+    let projectsQuery = supabase.from("projects").select("*", { count: "exact", head: true }).eq("status", "in_progress");
+    let dealsQuery = supabase.from("deals").select("value");
+    let tasksQuery = supabase.from("tasks").select("*", { count: "exact", head: true }).neq("status", "done");
+
+    if (cutoffIso) {
+      clientsQuery = clientsQuery.gte("created_at", cutoffIso);
+      leadsQuery = leadsQuery.gte("created_at", cutoffIso);
+      projectsQuery = projectsQuery.gte("created_at", cutoffIso);
+      dealsQuery = dealsQuery.gte("created_at", cutoffIso);
+      tasksQuery = tasksQuery.gte("created_at", cutoffIso);
+    }
+
     const [clientsRes, leadsRes, projectsRes, dealsRes, tasksRes] = await Promise.all([
-      supabase.from("clients").select("*", { count: "exact", head: true }),
-      supabase.from("leads").select("*", { count: "exact", head: true }).neq("status", "lost"),
-      supabase.from("projects").select("*", { count: "exact", head: true }).eq("status", "in_progress"),
-      supabase.from("deals").select("value"),
-      supabase.from("tasks").select("*", { count: "exact", head: true }).neq("status", "done"),
+      clientsQuery,
+      leadsQuery,
+      projectsQuery,
+      dealsQuery,
+      tasksQuery,
     ]);
 
     clientsCount = clientsRes.count || 0;
@@ -58,10 +83,20 @@ export default async function DashboardPage() {
     // Graceful fallback when tables are fresh
   }
 
-  const recentLogs = await getActivityLogs(5);
+  const allRecentLogs = await getActivityLogs(20);
+  const recentLogs = (cutoffIso
+    ? allRecentLogs.filter((log) => log.created_at >= cutoffIso)
+    : allRecentLogs
+  ).slice(0, 5);
 
   return (
     <div className="space-y-6">
+      {isUnauthorizedRedirect && (
+        <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs text-amber-300">
+          Access Restricted: Your current role does not permit viewing that restricted module.
+        </div>
+      )}
+
       {/* Page Header */}
       <PageHeader
         title="Executive Overview"
@@ -74,7 +109,28 @@ export default async function DashboardPage() {
           </Badge>
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center rounded-lg border border-zinc-800 bg-zinc-900/60 p-0.5 text-[11px]">
+              {(
+                [
+                  { id: "7d", label: "7D" },
+                  { id: "30d", label: "30D" },
+                  { id: "all", label: "All Time" },
+                ] as const
+              ).map((r) => (
+                <Link
+                  key={r.id}
+                  href={r.id === "all" ? "/dashboard" : `/dashboard?range=${r.id}`}
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                    activeRange === r.id
+                      ? "bg-zinc-800 text-zinc-100"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {r.label}
+                </Link>
+              ))}
+            </div>
             <Link href="/leads">
               <Button size="sm" variant="outline" className="text-xs">
                 <Plus className="h-3.5 w-3.5 mr-1" />
@@ -243,7 +299,7 @@ export default async function DashboardPage() {
               <span>Zero-Trust Enterprise OS</span>
             </div>
             <p className="text-[11px] text-zinc-400 leading-relaxed">
-              Row Level Security is active across all 21 tables. Role-based permissions enforce division-level isolation and finance safeguards.
+              Row Level Security is active across all 22 tables. Role-based permissions enforce division-level isolation and finance safeguards.
             </p>
           </div>
         </div>

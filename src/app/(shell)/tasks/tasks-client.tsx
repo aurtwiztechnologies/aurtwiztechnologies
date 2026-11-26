@@ -22,14 +22,14 @@ import {
   CheckSquare,
   Plus,
   Search,
-  Calendar,
   Clock,
   AlertTriangle,
   User,
   Trash2,
   FolderKanban,
   CheckCircle2,
-  PauseCircle,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import {
   createTask,
@@ -60,6 +60,9 @@ export function TasksClient({
   const [selectedDivision, setSelectedDivision] = useState<string>("all");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [selectedPriority, setSelectedPriority] = useState<string>("all");
+  const [viewMode, setViewMode] = useState<"table" | "kanban">("table");
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+  const [dragOverColumn, setDragOverColumn] = useState<TaskStatus | null>(null);
   const [isPending, startTransition] = useTransition();
 
   // Create Modal
@@ -293,9 +296,36 @@ export function TasksClient({
             <option value="blocked">Blocked</option>
           </Select>
         </div>
+
+        <div className="flex items-center rounded-lg border border-zinc-800 bg-zinc-900/60 p-1 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode("table")}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+              viewMode === "table"
+                ? "bg-zinc-800 text-zinc-100"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            <List className="h-3.5 w-3.5" />
+            Table
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("kanban")}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+              viewMode === "kanban"
+                ? "bg-zinc-800 text-zinc-100"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            Kanban
+          </button>
+        </div>
       </div>
 
-      {/* Tasks Table */}
+      {/* Tasks Table or Kanban */}
       {filteredTasks.length === 0 ? (
         <EmptyState
           icon={CheckSquare}
@@ -314,6 +344,97 @@ export function TasksClient({
               : undefined
           }
         />
+      ) : viewMode === "kanban" ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4 items-start">
+          {(
+            [
+              { id: "todo", label: "To Do" },
+              { id: "in_progress", label: "In Progress" },
+              { id: "in_review", label: "In Review" },
+              { id: "done", label: "Done" },
+              { id: "blocked", label: "Blocked" },
+            ] as { id: TaskStatus; label: string }[]
+          ).map((col) => {
+            const colTasks = filteredTasks.filter((t) => t.status === col.id);
+            const isDropActive = dragOverColumn === col.id;
+            return (
+              <div
+                key={col.id}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOverColumn(col.id);
+                }}
+                onDragLeave={() => setDragOverColumn(null)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const taskId = e.dataTransfer.getData("text/plain") || draggedTaskId;
+                  setDragOverColumn(null);
+                  setDraggedTaskId(null);
+                  if (taskId) {
+                    const current = tasks.find((t) => t.id === taskId);
+                    if (current && current.status !== col.id) {
+                      handleStatusChange(taskId, col.id);
+                    }
+                  }
+                }}
+                className={`rounded-xl border flex flex-col min-h-[420px] transition-colors ${
+                  isDropActive
+                    ? "border-blue-500/60 bg-blue-500/5"
+                    : "border-zinc-800/80 bg-zinc-900/30"
+                }`}
+              >
+                <div className="p-3 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/50 rounded-t-xl">
+                  <span className="text-xs font-semibold text-zinc-200">{col.label}</span>
+                  <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">
+                    {colTasks.length}
+                  </span>
+                </div>
+                <div className="p-2 space-y-2 flex-1">
+                  {colTasks.length === 0 ? (
+                    <div className="text-center py-8 text-xs text-zinc-600 italic">
+                      Drop tasks here
+                    </div>
+                  ) : (
+                    colTasks.map((task) => (
+                      <div
+                        key={task.id}
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggedTaskId(task.id);
+                          e.dataTransfer.setData("text/plain", task.id);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedTaskId(null);
+                          setDragOverColumn(null);
+                        }}
+                        className="p-3 rounded-lg border border-zinc-800/90 bg-zinc-950/70 hover:border-zinc-700 cursor-grab active:cursor-grabbing space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-semibold text-zinc-100 line-clamp-2">
+                            {task.title}
+                          </span>
+                          {getPriorityBadge(task.priority)}
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                          <span className="font-mono text-blue-400">
+                            {getProjectCode(task.project_id)}
+                          </span>
+                          <span>{getDivisionName(task.division_id)}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-zinc-400 pt-1 border-t border-zinc-800/60">
+                          <span className="truncate">{getAssigneeName(task.assigned_to)}</span>
+                          <span className="font-mono">
+                            {task.estimated_hours ? `${task.estimated_hours}h` : "—"}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       ) : (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 overflow-hidden">
           <Table>
@@ -343,6 +464,9 @@ export function TasksClient({
                     <div className="flex items-center gap-1.5 text-xs font-mono text-blue-400 font-medium">
                       <FolderKanban className="h-3 w-3 text-zinc-500" />
                       {getProjectCode(task.project_id)}
+                    </div>
+                    <div className="text-[11px] text-zinc-500 mt-0.5">
+                      {getDivisionName(task.division_id)}
                     </div>
                   </TableCell>
                   <TableCell>{getPriorityBadge(task.priority)}</TableCell>

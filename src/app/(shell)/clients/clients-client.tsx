@@ -23,12 +23,10 @@ import {
   Search,
   Mail,
   Phone,
-  Globe,
   DollarSign,
   Briefcase,
   Trash2,
   ExternalLink,
-  ShieldCheck,
   CheckCircle2,
 } from "lucide-react";
 import {
@@ -288,7 +286,12 @@ export function ClientsClient({ initialClients, divisions }: ClientsClientProps)
                 <TableRow key={client.id}>
                   <TableCell>
                     <div className="font-semibold text-zinc-100 flex items-center gap-1.5">
-                      {client.company_name}
+                      <Link
+                        href={`/clients/${client.id}`}
+                        className="hover:text-blue-400 transition-colors"
+                      >
+                        {client.company_name}
+                      </Link>
                       {client.website && (
                         <a
                           href={client.website.startsWith("http") ? client.website : `https://${client.website}`}

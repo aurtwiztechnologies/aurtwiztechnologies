@@ -16,7 +16,6 @@ import {
   User,
   Shield,
   Save,
-  KeyRound,
   Check,
 } from "lucide-react";
 import { updateUserProfile } from "@/lib/actions/auth";

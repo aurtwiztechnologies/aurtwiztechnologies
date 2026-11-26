@@ -3,6 +3,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { logActivity } from "./activity";
+import { createUserNotification } from "./notifications";
 import type { Database, LeadStatus } from "@/types/database";
 
 export type LeadRow = Database["public"]["Tables"]["leads"]["Row"];
@@ -83,6 +84,16 @@ export async function createLead(formData: {
       divisionId: lead.division_id,
       metadata: { lead_name: `${lead.first_name} ${lead.last_name}`, company: lead.company_name },
     });
+
+    if (lead.assigned_to) {
+      await createUserNotification({
+        userId: lead.assigned_to,
+        title: "New Lead Assigned",
+        message: `Lead "${lead.first_name} ${lead.last_name}" is ready for outreach.`,
+        link: "/leads",
+        type: "system",
+      });
+    }
 
     revalidatePath("/leads");
     revalidatePath("/dashboard");

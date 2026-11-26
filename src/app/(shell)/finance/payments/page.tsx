@@ -1,5 +1,6 @@
 import React from "react";
 import { getPayments, getInvoices } from "@/lib/actions/finance";
+import { requireRouteRole } from "@/lib/auth/route-guard";
 import { PaymentsClient } from "./payments-client";
 
 export const metadata = {
@@ -8,6 +9,8 @@ export const metadata = {
 };
 
 export default async function PaymentsPage() {
+  await requireRouteRole(["super_admin", "finance_manager"]);
+
   const [payments, invoices] = await Promise.all([
     getPayments(),
     getInvoices(),

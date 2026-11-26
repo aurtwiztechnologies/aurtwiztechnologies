@@ -25,7 +25,6 @@ import {
   DollarSign,
   CheckCircle2,
   Clock,
-  Building2,
   FileText,
   Calendar,
 } from "lucide-react";

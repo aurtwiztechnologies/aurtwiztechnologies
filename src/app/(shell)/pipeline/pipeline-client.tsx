@@ -19,14 +19,10 @@ import {
   TrendingUp,
   Percent,
   Plus,
-  Calendar,
   CalendarClock,
   Building2,
   Trash2,
   CheckCircle2,
-  XCircle,
-  ArrowRight,
-  Sparkles,
 } from "lucide-react";
 import {
   createDeal,
@@ -279,6 +275,19 @@ export function PipelineClient({
             return (
               <div
                 key={stage.id}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const droppedDealId = e.dataTransfer.getData("text/plain");
+                  if (droppedDealId) {
+                    const current = deals.find((d) => d.id === droppedDealId);
+                    if (current && current.stage !== stage.id) {
+                      handleStageChange(droppedDealId, stage.id);
+                    }
+                  }
+                }}
                 className="rounded-xl border border-zinc-800/80 bg-zinc-900/30 flex flex-col min-h-[500px]"
               >
                 {/* Column Header */}
@@ -302,7 +311,12 @@ export function PipelineClient({
                     stageDeals.map((deal) => (
                       <div
                         key={deal.id}
-                        className="p-3 rounded-lg border border-zinc-800/90 bg-zinc-950/70 hover:border-zinc-700 transition-all space-y-2.5 shadow-sm"
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData("text/plain", deal.id);
+                          e.dataTransfer.effectAllowed = "move";
+                        }}
+                        className="p-3 rounded-lg border border-zinc-800/90 bg-zinc-950/70 hover:border-zinc-700 cursor-grab active:cursor-grabbing transition-all space-y-2.5 shadow-sm"
                       >
                         <div className="flex items-start justify-between gap-1">
                           <h4 className="text-xs font-semibold text-zinc-100 line-clamp-2">

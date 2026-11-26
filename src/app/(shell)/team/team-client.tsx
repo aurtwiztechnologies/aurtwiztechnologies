@@ -29,11 +29,13 @@ import {
   Edit,
   CheckCircle2,
   AlertCircle,
+  UserPlus,
 } from "lucide-react";
 import { SYSTEM_ROLES } from "@/config/roles";
 import {
   updateProfileRole,
   updateMemberAllocation,
+  inviteTeamMember,
   type ProfileRow,
   type UserDivisionRow,
   type TeamMemberRow,
@@ -55,15 +57,31 @@ export function TeamClient({
   divisions,
 }: TeamClientProps) {
   const [profiles, setProfiles] = useState<ProfileRow[]>(initialProfiles);
+  const [memberships, setMemberships] = useState<TeamMemberRow[]>(teamMembers);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDivision, setSelectedDivision] = useState<string>("all");
   const [selectedRole, setSelectedRole] = useState<string>("all");
   const [isPending, startTransition] = useTransition();
 
-  // Role Edit Modal
+  // Role & Allocation Edit Modal
   const [selectedProfile, setSelectedProfile] = useState<ProfileRow | null>(null);
   const [selectedNewRole, setSelectedNewRole] = useState<SystemRole>("team_member");
+  const [selectedIsActive, setSelectedIsActive] = useState<boolean>(true);
+  const [selectedAllocation, setSelectedAllocation] = useState<number>(100);
   const [roleUpdateError, setRoleUpdateError] = useState("");
+
+  // Invite Staff Modal
+  const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [inviteError, setInviteError] = useState("");
+  const [inviteSuccess, setInviteSuccess] = useState("");
+  const [inviteForm, setInviteForm] = useState({
+    full_name: "",
+    email: "",
+    job_title: "",
+    phone: "",
+    role: "team_member" as SystemRole,
+    division_id: divisions[0]?.id || "",
+  });
 
   const filteredProfiles = profiles.filter((p) => {
     const matchesSearch =
@@ -105,20 +123,74 @@ export function TeamClient({
     e.preventDefault();
     if (!selectedProfile) return;
     setRoleUpdateError("");
+    const activeMembership = memberships.find((m) => m.user_id === selectedProfile.id);
+
     startTransition(async () => {
       const res = await updateProfileRole({
         userId: selectedProfile.id,
         role: selectedNewRole,
-        is_active: selectedProfile.is_active,
+        is_active: selectedIsActive,
       });
       if (res.error) {
         setRoleUpdateError(res.error);
-      } else {
-        setProfiles((prev) =>
-          prev.map((p) => (p.id === selectedProfile.id ? { ...p, role: selectedNewRole } : p))
-        );
-        setSelectedProfile(null);
+        return;
       }
+
+      if (activeMembership && activeMembership.allocation_percentage !== selectedAllocation) {
+        const allocRes = await updateMemberAllocation(activeMembership.id, selectedAllocation);
+        if (allocRes.error) {
+          setRoleUpdateError(allocRes.error);
+          return;
+        }
+        setMemberships((prev) =>
+          prev.map((m) =>
+            m.id === activeMembership.id
+              ? { ...m, allocation_percentage: selectedAllocation }
+              : m
+          )
+        );
+      }
+
+      setProfiles((prev) =>
+        prev.map((p) =>
+          p.id === selectedProfile.id
+            ? { ...p, role: selectedNewRole, is_active: selectedIsActive }
+            : p
+        )
+      );
+      setSelectedProfile(null);
+    });
+  };
+
+  const handleInviteSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setInviteError("");
+    setInviteSuccess("");
+    startTransition(async () => {
+      const res = await inviteTeamMember({
+        email: inviteForm.email,
+        full_name: inviteForm.full_name,
+        job_title: inviteForm.job_title,
+        phone: inviteForm.phone || undefined,
+        role: inviteForm.role,
+        division_id: inviteForm.division_id || undefined,
+      });
+      if (res.error) {
+        setInviteError(res.error);
+        return;
+      }
+      if (res.profile) {
+        setProfiles((prev) => [res.profile!, ...prev]);
+      }
+      setInviteSuccess(`Invitation sent to ${inviteForm.email}.`);
+      setInviteForm({
+        full_name: "",
+        email: "",
+        job_title: "",
+        phone: "",
+        role: "team_member",
+        division_id: divisions[0]?.id || "",
+      });
     });
   };
 
@@ -132,6 +204,22 @@ export function TeamClient({
           <Badge variant="default" className="font-mono text-xs">
             Single-Company Staff
           </Badge>
+        }
+        actions={
+          <RoleGuard allowedRoles={["super_admin"]}>
+            <Button
+              size="sm"
+              className="gap-1.5"
+              onClick={() => {
+                setInviteError("");
+                setInviteSuccess("");
+                setIsInviteOpen(true);
+              }}
+            >
+              <UserPlus className="h-4 w-4" />
+              Invite Staff
+            </Button>
+          </RoleGuard>
         }
       />
 
@@ -353,8 +441,13 @@ export function TeamClient({
                           size="sm"
                           variant="outline"
                           onClick={() => {
+                            const activeMembership = memberships.find(
+                              (m) => m.user_id === profile.id
+                            );
                             setSelectedProfile(profile);
                             setSelectedNewRole(profile.role as SystemRole);
+                            setSelectedIsActive(profile.is_active);
+                            setSelectedAllocation(activeMembership?.allocation_percentage ?? 100);
                             setRoleUpdateError("");
                           }}
                           className="h-8 gap-1.5 text-xs text-zinc-300"
@@ -402,6 +495,33 @@ export function TeamClient({
             </Select>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer pt-2">
+              <input
+                type="checkbox"
+                checked={selectedIsActive}
+                onChange={(e) => setSelectedIsActive(e.target.checked)}
+                className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 accent-blue-500"
+              />
+              Account Active (Permitted Login)
+            </label>
+
+            {selectedProfile && memberships.some((m) => m.user_id === selectedProfile.id) && (
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1">
+                  Division Allocation (%)
+                </label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={selectedAllocation}
+                  onChange={(e) => setSelectedAllocation(Number(e.target.value))}
+                />
+              </div>
+            )}
+          </div>
+
           <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-zinc-400 space-y-1">
             <div className="font-semibold text-zinc-200">
               Granted Permissions for {SYSTEM_ROLES[selectedNewRole as SystemRole]?.name}:
@@ -417,6 +537,111 @@ export function TeamClient({
             </Button>
             <Button type="submit" disabled={isPending}>
               {isPending ? "Updating..." : "Save Role Assignment"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* INVITE STAFF MODAL */}
+      <Modal
+        isOpen={isInviteOpen}
+        onClose={() => setIsInviteOpen(false)}
+        title="Invite Staff Member"
+        description="Provision an internal Aurtwiz Technologies user via Supabase Auth Email Invitation."
+        size="md"
+      >
+        <form onSubmit={handleInviteSubmit} className="space-y-4">
+          {inviteError && (
+            <div className="p-3 text-xs rounded-lg bg-red-500/10 border border-red-500/20 text-red-400">
+              {inviteError}
+            </div>
+          )}
+          {inviteSuccess && (
+            <div className="p-3 text-xs rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+              {inviteSuccess}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">Full Name *</label>
+              <Input
+                required
+                placeholder="e.g. Riya Sharma"
+                value={inviteForm.full_name}
+                onChange={(e) => setInviteForm({ ...inviteForm, full_name: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">Corporate Email *</label>
+              <Input
+                required
+                type="email"
+                placeholder="riya@aurtwiz.com"
+                value={inviteForm.email}
+                onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">Job Title</label>
+              <Input
+                placeholder="e.g. Lead Engineer"
+                value={inviteForm.job_title}
+                onChange={(e) => setInviteForm({ ...inviteForm, job_title: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">Phone Number</label>
+              <Input
+                placeholder="+91 98..."
+                value={inviteForm.phone}
+                onChange={(e) => setInviteForm({ ...inviteForm, phone: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">Assigned Role *</label>
+              <Select
+                value={inviteForm.role}
+                onChange={(e) =>
+                  setInviteForm({ ...inviteForm, role: e.target.value as SystemRole })
+                }
+                required
+              >
+                {Object.values(SYSTEM_ROLES).map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">Primary Division</label>
+              <Select
+                value={inviteForm.division_id}
+                onChange={(e) => setInviteForm({ ...inviteForm, division_id: e.target.value })}
+              >
+                <option value="">Company Wide</option>
+                {divisions.map((div) => (
+                  <option key={div.id} value={div.id}>
+                    {div.short_name || div.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t border-zinc-800">
+            <Button type="button" variant="outline" onClick={() => setIsInviteOpen(false)}>
+              Close
+            </Button>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Sending Invite..." : "Send Auth Invite"}
             </Button>
           </div>
         </form>

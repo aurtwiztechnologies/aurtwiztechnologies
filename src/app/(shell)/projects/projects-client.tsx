@@ -29,7 +29,6 @@ import {
   Clock,
   PauseCircle,
   Trash2,
-  Layers,
 } from "lucide-react";
 import {
   createProject,
@@ -54,7 +53,6 @@ export function ProjectsClient({
   initialProjects,
   clients,
   divisions,
-  profiles,
 }: ProjectsClientProps) {
   const [projects, setProjects] = useState<ProjectRow[]>(initialProjects);
   const [searchTerm, setSearchTerm] = useState("");
@@ -334,14 +332,26 @@ export function ProjectsClient({
               {filteredProjects.map((project) => (
                 <TableRow key={project.id}>
                   <TableCell>
-                    <div className="font-mono text-xs text-blue-400 font-semibold">{project.code}</div>
-                    <div className="font-medium text-zinc-100 text-sm mt-0.5">{project.title}</div>
+                    <Link
+                      href={`/projects/${project.id}`}
+                      className="block group"
+                    >
+                      <div className="font-mono text-xs text-blue-400 font-semibold group-hover:text-blue-300">
+                        {project.code}
+                      </div>
+                      <div className="font-medium text-zinc-100 text-sm mt-0.5 group-hover:text-blue-400 transition-colors">
+                        {project.title}
+                      </div>
+                    </Link>
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-1.5 text-zinc-200">
+                    <Link
+                      href={`/clients/${project.client_id}`}
+                      className="flex items-center gap-1.5 text-zinc-200 hover:text-blue-400 transition-colors"
+                    >
                       <Building2 className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
                       <span>{getClientName(project.client_id)}</span>
-                    </div>
+                    </Link>
                   </TableCell>
                   <TableCell>
                     <span className="text-xs font-medium px-2 py-0.5 rounded border border-zinc-800 bg-zinc-800/40 text-zinc-300">

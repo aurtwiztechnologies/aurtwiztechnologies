@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { DIVISIONS, type BusinessDivision } from "@/config/divisions";
 import { ChevronDown, Check, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -14,19 +15,31 @@ export function DivisionSwitcher({
   currentDivisionSlug,
   onSelectDivision,
 }: DivisionSwitcherProps) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(
-    currentDivisionSlug || null
-  );
+  const [manualSlug, setManualSlug] = useState<string | null>(null);
+
+  const routeSlug = pathname.startsWith("/divisions/")
+    ? pathname.split("/")[2] || null
+    : null;
+  const selectedSlug =
+    currentDivisionSlug !== undefined
+      ? currentDivisionSlug
+      : onSelectDivision
+        ? manualSlug
+        : routeSlug;
 
   const selectedDivision = DIVISIONS.find((d) => d.slug === selectedSlug);
 
   const handleSelect = (division: BusinessDivision | null) => {
-    setSelectedSlug(division ? division.slug : null);
     setIsOpen(false);
     if (onSelectDivision) {
+      setManualSlug(division ? division.slug : null);
       onSelectDivision(division);
+      return;
     }
+    router.push(division ? `/divisions/${division.slug}` : "/dashboard");
   };
 
   return (

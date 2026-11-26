@@ -17,13 +17,13 @@ import {
   DollarSign,
   TrendingUp,
   Receipt,
-  Building2,
   Calendar,
   Layers,
   Activity,
   ArrowUpRight,
-  ShieldCheck,
+  Download,
 } from "lucide-react";
+import { downloadCsv } from "@/lib/utils";
 import { DIVISIONS } from "@/config/divisions";
 import type { InvoiceRow, PaymentRow, ExpenseRow } from "@/lib/actions/finance";
 import type { DealRow } from "@/lib/actions/deals";
@@ -49,9 +49,49 @@ export function ReportsClient({
   deals,
   projects,
   activityLogs,
-  divisions,
 }: ReportsClientProps) {
   const [activeTab, setActiveTab] = useState<"financial" | "divisions" | "audit">("financial");
+
+  const handleExportCsv = () => {
+    if (activeTab === "financial") {
+      downloadCsv(
+        "aurtwiz-financial-invoices.csv",
+        ["Invoice Number", "Issue Date", "Due Date", "Status", "Subtotal", "Tax", "Total Amount"],
+        invoices.map((inv) => [
+          inv.invoice_number,
+          inv.issue_date,
+          inv.due_date,
+          inv.status,
+          inv.subtotal,
+          inv.tax ?? 0,
+          inv.total_amount,
+        ])
+      );
+      return;
+    }
+
+    if (activeTab === "divisions") {
+      downloadCsv(
+        "aurtwiz-projects-overview.csv",
+        ["Project Code", "Title", "Status", "Budget", "Start Date", "Target Date"],
+        projects.map((p) => [
+          p.code,
+          p.title,
+          p.status,
+          p.budget ?? 0,
+          p.start_date,
+          p.target_completion_date || "",
+        ])
+      );
+      return;
+    }
+
+    downloadCsv(
+      "aurtwiz-audit-logs.csv",
+      ["Timestamp", "Action", "Entity Type", "Entity ID"],
+      activityLogs.map((log) => [log.created_at, log.action, log.entity_type, log.entity_id || ""])
+    );
+  };
 
   // Calculations
   const grossSettledRevenue = payments
@@ -75,6 +115,15 @@ export function ReportsClient({
         badge={<Badge variant="outline">Intelligence</Badge>}
         actions={
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs gap-1.5"
+              onClick={handleExportCsv}
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </Button>
             <Link href="/finance/invoices">
               <Button variant="outline" size="sm" className="text-xs">
                 Invoices Ledger

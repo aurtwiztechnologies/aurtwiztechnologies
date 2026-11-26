@@ -11,14 +11,13 @@ import {
   LogOut,
   ChevronDown,
   Building,
-  KeyRound,
   User,
 } from "lucide-react";
 import Link from "next/link";
 
 export function UserMenu() {
   const [isOpen, setIsOpen] = useState(false);
-  const { user, profile, role, signOut, isLoading } = useAuth();
+  const { user, profile, role, signOut } = useAuth();
 
   const displayName = profile?.full_name || user?.email?.split("@")[0] || "Staff Member";
   const displayEmail = profile?.email || user?.email || "staff@aurtwiz.com";
