@@ -1,55 +1,81 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useTransition } from "react";
 import { Bell, Check, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-
-interface NotificationItem {
-  id: string;
-  title: string;
-  description: string;
-  time: string;
-  type: "system" | "task" | "finance" | "division";
-  read: boolean;
-}
-
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: "notif-1",
-    title: "System Architecture Deployed",
-    description: "AURTWIZ BUSINESS OS initial shell and RBAC foundation initialized.",
-    time: "Just now",
-    type: "system",
-    read: false,
-  },
-  {
-    id: "notif-2",
-    title: "Technology Division Sync",
-    description: "New AI automation workflow blueprint added to services catalog.",
-    time: "25m ago",
-    type: "division",
-    read: false,
-  },
-  {
-    id: "notif-3",
-    title: "Financial Ledger Audit",
-    description: "Q4 cross-division expense categories and invoicing ready for Supabase.",
-    time: "1h ago",
-    type: "finance",
-    read: true,
-  },
-];
+import { useAuth } from "@/components/providers/auth-provider";
+import { createClient } from "@/lib/supabase/client";
+import {
+  getNotifications,
+  markNotificationAsRead,
+  markAllNotificationsAsRead,
+  type NotificationRow,
+} from "@/lib/actions/notifications";
 
 export function NotificationsPopover() {
+  const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<NotificationRow[]>([]);
+  const [, startTransition] = useTransition();
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
 
-  const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    async function load() {
+      const items = await getNotifications();
+      if (active) {
+        setNotifications(items);
+      }
+    }
+    load();
+
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`notifications:${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          const incoming = payload.new as NotificationRow;
+          setNotifications((prev) => [incoming, ...prev.slice(0, 29)]);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id]);
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+
+  const handleMarkAsRead = (id: string) => {
+    startTransition(async () => {
+      const res = await markNotificationAsRead(id);
+      if (res.success) {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+        );
+      }
+    });
+  };
+
+  const handleMarkAllAsRead = () => {
+    startTransition(async () => {
+      const res = await markAllNotificationsAsRead();
+      if (res.success) {
+        setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      }
+    });
   };
 
   return (
@@ -88,7 +114,7 @@ export function NotificationsPopover() {
               </div>
               {unreadCount > 0 && (
                 <button
-                  onClick={markAllAsRead}
+                  onClick={handleMarkAllAsRead}
                   className="text-[11px] text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-1"
                 >
                   <Check className="h-3 w-3" />
@@ -98,25 +124,32 @@ export function NotificationsPopover() {
             </div>
 
             <div className="max-h-72 overflow-y-auto divide-y divide-zinc-800/50">
-              {notifications.map((item) => (
-                <div
-                  key={item.id}
-                  className={cn(
-                    "p-3.5 text-xs transition-colors hover:bg-zinc-800/40",
-                    !item.read ? "bg-zinc-800/20" : ""
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="font-medium text-zinc-200">{item.title}</span>
-                    <span className="text-[10px] text-zinc-500 whitespace-nowrap">
-                      {item.time}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-zinc-400 text-[11px] leading-relaxed">
-                    {item.description}
-                  </p>
+              {notifications.length === 0 ? (
+                <div className="p-6 text-center text-xs text-zinc-500">
+                  No live notifications right now.
                 </div>
-              ))}
+              ) : (
+                notifications.slice(0, 8).map((item) => (
+                  <div
+                    key={item.id}
+                    onClick={() => !item.is_read && handleMarkAsRead(item.id)}
+                    className={cn(
+                      "p-3.5 text-xs transition-colors hover:bg-zinc-800/40 cursor-pointer",
+                      !item.is_read ? "bg-zinc-800/20" : ""
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-medium text-zinc-200">{item.title}</span>
+                      <span className="text-[10px] text-zinc-500 whitespace-nowrap">
+                        {new Date(item.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-zinc-400 text-[11px] leading-relaxed">
+                      {item.message}
+                    </p>
+                  </div>
+                ))
+              )}
             </div>
 
             <div className="p-2.5 border-t border-zinc-800 text-center bg-zinc-950/40">

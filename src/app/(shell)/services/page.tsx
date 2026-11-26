@@ -1,5 +1,6 @@
 import React from "react";
 import { getServices } from "@/lib/actions/services";
+import { getDbDivisions } from "@/lib/actions/divisions";
 import { ServicesClient } from "./services-client";
 
 export const metadata = {
@@ -8,7 +9,10 @@ export const metadata = {
 };
 
 export default async function ServicesPage() {
-  const dbServices = await getServices();
+  const [dbServices, dbDivisions] = await Promise.all([
+    getServices(),
+    getDbDivisions(),
+  ]);
 
-  return <ServicesClient dbServices={dbServices} />;
+  return <ServicesClient dbServices={dbServices} dbDivisions={dbDivisions} />;
 }

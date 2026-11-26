@@ -3,6 +3,7 @@
 import React, { useState, useTransition } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
+import { RoleGuard } from "@/components/common/role-guard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,20 +62,41 @@ export function ProjectsClient({
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [isPending, startTransition] = useTransition();
 
+  const buildNewProjectForm = () => {
+    const now = new Date();
+    return {
+      code: `PRJ-${now.getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+      title: "",
+      description: "",
+      client_id: clients[0]?.id || "",
+      division_id: divisions[0]?.id || "",
+      budget: "15000",
+      start_date: now.toISOString().split("T")[0],
+      target_completion_date: "",
+      project_manager_id: "",
+    };
+  };
+
   // Create Modal
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createError, setCreateError] = useState("");
   const [formData, setFormData] = useState({
-    code: `PRJ-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+    code: "",
     title: "",
     description: "",
     client_id: clients[0]?.id || "",
     division_id: divisions[0]?.id || "",
     budget: "15000",
-    start_date: new Date().toISOString().split("T")[0],
+    start_date: "",
     target_completion_date: "",
     project_manager_id: "",
   });
+
+  const openCreateModal = () => {
+    setCreateError("");
+    setFormData(buildNewProjectForm());
+    setIsCreateOpen(true);
+  };
 
   // Filtered projects
   const filteredProjects = projects.filter((p) => {
@@ -148,17 +170,7 @@ export function ProjectsClient({
       } else if (res.project) {
         setProjects((prev) => [res.project!, ...prev]);
         setIsCreateOpen(false);
-        setFormData({
-          code: `PRJ-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
-          title: "",
-          description: "",
-          client_id: clients[0]?.id || "",
-          division_id: divisions[0]?.id || "",
-          budget: "15000",
-          start_date: new Date().toISOString().split("T")[0],
-          target_completion_date: "",
-          project_manager_id: "",
-        });
+        setFormData(buildNewProjectForm());
       }
     });
   };
@@ -192,10 +204,12 @@ export function ProjectsClient({
         breadcrumbs={[{ label: "Business" }, { label: "Projects", current: true }]}
         badge={<Badge variant="outline">Delivery Engine</Badge>}
         actions={
-          <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            New Client Project
-          </Button>
+          <RoleGuard allowedRoles={["super_admin", "division_head", "project_manager"]}>
+            <Button onClick={openCreateModal} className="gap-2">
+              <Plus className="h-4 w-4" />
+              New Client Project
+            </Button>
+          </RoleGuard>
         }
       />
 
@@ -297,7 +311,7 @@ export function ProjectsClient({
             projects.length === 0
               ? {
                   label: "Kickoff First Project",
-                  onClick: () => setIsCreateOpen(true),
+                  onClick: openCreateModal,
                 }
               : undefined
           }
@@ -346,18 +360,23 @@ export function ProjectsClient({
                     </div>
                   </TableCell>
                   <TableCell>
-                    <select
-                      value={project.status}
-                      disabled={isPending}
-                      onChange={(e) => handleStatusChange(project.id, e.target.value as ProjectStatus)}
-                      className="text-xs bg-zinc-900 border border-zinc-800 text-zinc-300 rounded px-2 py-1"
+                    <RoleGuard
+                      allowedRoles={["super_admin", "division_head", "project_manager"]}
+                      fallback={getStatusBadge(project.status)}
                     >
-                      <option value="planning">Planning</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="review">Review</option>
-                      <option value="completed">Completed</option>
-                      <option value="on_hold">On Hold</option>
-                    </select>
+                      <select
+                        value={project.status}
+                        disabled={isPending}
+                        onChange={(e) => handleStatusChange(project.id, e.target.value as ProjectStatus)}
+                        className="text-xs bg-zinc-900 border border-zinc-800 text-zinc-300 rounded px-2 py-1"
+                      >
+                        <option value="planning">Planning</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="review">Review</option>
+                        <option value="completed">Completed</option>
+                        <option value="on_hold">On Hold</option>
+                      </select>
+                    </RoleGuard>
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-2">
@@ -367,14 +386,16 @@ export function ProjectsClient({
                       >
                         Tasks
                       </Link>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDelete(project.id)}
-                        className="h-8 w-8 p-0 text-zinc-500 hover:text-red-400"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      <RoleGuard allowedRoles={["super_admin", "division_head", "project_manager"]}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDelete(project.id)}
+                          className="h-8 w-8 p-0 text-zinc-500 hover:text-red-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </RoleGuard>
                     </div>
                   </TableCell>
                 </TableRow>

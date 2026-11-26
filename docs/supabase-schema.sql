@@ -55,6 +55,29 @@ EXCEPTION
 END $$;
 
 DO $$ BEGIN
+  CREATE TYPE follow_up_channel AS ENUM (
+    'call',
+    'email',
+    'meeting',
+    'whatsapp',
+    'demo'
+  );
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE follow_up_status AS ENUM (
+    'pending',
+    'completed',
+    'cancelled',
+    'rescheduled'
+  );
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
   CREATE TYPE project_status AS ENUM (
     'planning',
     'in_progress',
@@ -260,6 +283,29 @@ CREATE TABLE IF NOT EXISTS public.deals (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- CRM Follow-Up Reminders & Cadence
+CREATE TABLE IF NOT EXISTS public.follow_ups (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  division_id UUID NOT NULL REFERENCES public.divisions(id) ON DELETE RESTRICT,
+  lead_id UUID REFERENCES public.leads(id) ON DELETE CASCADE,
+  deal_id UUID REFERENCES public.deals(id) ON DELETE CASCADE,
+  client_id UUID REFERENCES public.clients(id) ON DELETE CASCADE,
+  assigned_to UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  channel follow_up_channel NOT NULL DEFAULT 'call',
+  status follow_up_status NOT NULL DEFAULT 'pending',
+  scheduled_at TIMESTAMPTZ NOT NULL,
+  completed_at TIMESTAMPTZ,
+  notes TEXT,
+  outcome TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_follow_up_target CHECK (
+    lead_id IS NOT NULL OR deal_id IS NOT NULL OR client_id IS NOT NULL
+  )
+);
+
 -- Client Projects & Delivery Milestones
 CREATE TABLE IF NOT EXISTS public.projects (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -458,6 +504,13 @@ CREATE INDEX IF NOT EXISTS idx_deals_client ON public.deals(client_id);
 CREATE INDEX IF NOT EXISTS idx_deals_division ON public.deals(division_id);
 CREATE INDEX IF NOT EXISTS idx_deals_assigned ON public.deals(assigned_to);
 CREATE INDEX IF NOT EXISTS idx_deals_stage ON public.deals(stage);
+CREATE INDEX IF NOT EXISTS idx_follow_ups_division ON public.follow_ups(division_id);
+CREATE INDEX IF NOT EXISTS idx_follow_ups_lead ON public.follow_ups(lead_id);
+CREATE INDEX IF NOT EXISTS idx_follow_ups_deal ON public.follow_ups(deal_id);
+CREATE INDEX IF NOT EXISTS idx_follow_ups_client ON public.follow_ups(client_id);
+CREATE INDEX IF NOT EXISTS idx_follow_ups_assigned ON public.follow_ups(assigned_to);
+CREATE INDEX IF NOT EXISTS idx_follow_ups_status ON public.follow_ups(status);
+CREATE INDEX IF NOT EXISTS idx_follow_ups_scheduled ON public.follow_ups(scheduled_at);
 CREATE INDEX IF NOT EXISTS idx_projects_client ON public.projects(client_id);
 CREATE INDEX IF NOT EXISTS idx_projects_division ON public.projects(division_id);
 CREATE INDEX IF NOT EXISTS idx_projects_pm ON public.projects(project_manager_id);
@@ -517,6 +570,10 @@ CREATE TRIGGER trg_leads_updated_at BEFORE UPDATE ON public.leads
 
 DROP TRIGGER IF EXISTS trg_deals_updated_at ON public.deals;
 CREATE TRIGGER trg_deals_updated_at BEFORE UPDATE ON public.deals
+  FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+DROP TRIGGER IF EXISTS trg_follow_ups_updated_at ON public.follow_ups;
+CREATE TRIGGER trg_follow_ups_updated_at BEFORE UPDATE ON public.follow_ups
   FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
 
 DROP TRIGGER IF EXISTS trg_projects_updated_at ON public.projects;
@@ -685,6 +742,7 @@ ALTER TABLE public.services ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.clients ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.leads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.deals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.follow_ups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
@@ -800,6 +858,40 @@ DROP POLICY IF EXISTS "Deals manageable by division staff or assignees" ON publi
 CREATE POLICY "Deals manageable by division staff or assignees" ON public.deals
   FOR ALL TO authenticated
   USING (public.has_division_access(division_id) OR assigned_to = auth.uid());
+
+-- Follow-Ups (Division & Owner Isolated)
+DROP POLICY IF EXISTS "Follow-ups viewable by division staff or owners" ON public.follow_ups;
+CREATE POLICY "Follow-ups viewable by division staff or owners" ON public.follow_ups
+  FOR SELECT TO authenticated
+  USING (
+    public.has_division_access(division_id)
+    OR assigned_to = auth.uid()
+    OR created_by = auth.uid()
+  );
+
+DROP POLICY IF EXISTS "Follow-ups insertable by authorized division staff" ON public.follow_ups;
+CREATE POLICY "Follow-ups insertable by authorized division staff" ON public.follow_ups
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    public.is_super_admin()
+    OR public.has_division_access(division_id)
+    OR assigned_to = auth.uid()
+    OR created_by = auth.uid()
+  );
+
+DROP POLICY IF EXISTS "Follow-ups updateable by division staff or owners" ON public.follow_ups;
+CREATE POLICY "Follow-ups updateable by division staff or owners" ON public.follow_ups
+  FOR UPDATE TO authenticated
+  USING (
+    public.has_division_access(division_id)
+    OR assigned_to = auth.uid()
+    OR created_by = auth.uid()
+  );
+
+DROP POLICY IF EXISTS "Follow-ups deletable by super admin or creator" ON public.follow_ups;
+CREATE POLICY "Follow-ups deletable by super admin or creator" ON public.follow_ups
+  FOR DELETE TO authenticated
+  USING (public.is_super_admin() OR created_by = auth.uid());
 
 -- Projects & Tasks
 DROP POLICY IF EXISTS "Projects viewable by division staff or assignees" ON public.projects;

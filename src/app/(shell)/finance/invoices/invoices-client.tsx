@@ -3,6 +3,7 @@
 import React, { useState, useTransition } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
+import { RoleGuard } from "@/components/common/role-guard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,20 +60,41 @@ export function InvoicesClient({
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [isPending, startTransition] = useTransition();
 
+  const buildNewInvoiceForm = () => {
+    const now = new Date();
+    return {
+      invoice_number: `AW-INV-${now.getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+      client_id: clients[0]?.id || "",
+      division_id: divisions[0]?.id || "",
+      project_id: "",
+      subtotal: "5000",
+      tax: "0",
+      issue_date: now.toISOString().split("T")[0],
+      due_date: new Date(now.getTime() + 14 * 86400000).toISOString().split("T")[0],
+      notes: "",
+    };
+  };
+
   // Create Modal
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createError, setCreateError] = useState("");
   const [formData, setFormData] = useState({
-    invoice_number: `AW-INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+    invoice_number: "",
     client_id: clients[0]?.id || "",
     division_id: divisions[0]?.id || "",
     project_id: "",
     subtotal: "5000",
     tax: "0",
-    issue_date: new Date().toISOString().split("T")[0],
-    due_date: new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0],
+    issue_date: "",
+    due_date: "",
     notes: "",
   });
+
+  const openCreateModal = () => {
+    setCreateError("");
+    setFormData(buildNewInvoiceForm());
+    setIsCreateOpen(true);
+  };
 
   const filteredInvoices = invoices.filter((inv) => {
     const matchesSearch =
@@ -142,17 +164,7 @@ export function InvoicesClient({
       } else if (res.invoice) {
         setInvoices((prev) => [res.invoice!, ...prev]);
         setIsCreateOpen(false);
-        setFormData({
-          invoice_number: `AW-INV-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
-          client_id: clients[0]?.id || "",
-          division_id: divisions[0]?.id || "",
-          project_id: "",
-          subtotal: "5000",
-          tax: "0",
-          issue_date: new Date().toISOString().split("T")[0],
-          due_date: new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0],
-          notes: "",
-        });
+        setFormData(buildNewInvoiceForm());
       }
     });
   };
@@ -176,10 +188,12 @@ export function InvoicesClient({
         breadcrumbs={[{ label: "Finance" }, { label: "Invoices", current: true }]}
         badge={<Badge variant="outline">Billing</Badge>}
         actions={
-          <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Issue New Invoice
-          </Button>
+          <RoleGuard allowedRoles={["super_admin", "finance_manager"]}>
+            <Button onClick={openCreateModal} className="gap-2">
+              <Plus className="h-4 w-4" />
+              Issue New Invoice
+            </Button>
+          </RoleGuard>
         }
       />
 
@@ -285,7 +299,7 @@ export function InvoicesClient({
             invoices.length === 0
               ? {
                   label: "Issue First Invoice",
-                  onClick: () => setIsCreateOpen(true),
+                  onClick: openCreateModal,
                 }
               : undefined
           }
@@ -341,18 +355,23 @@ export function InvoicesClient({
                     </div>
                   </TableCell>
                   <TableCell>
-                    <select
-                      value={inv.status}
-                      disabled={isPending}
-                      onChange={(e) => handleStatusChange(inv.id, e.target.value as InvoiceStatus)}
-                      className="text-xs bg-zinc-900 border border-zinc-800 text-zinc-300 rounded px-2 py-1"
+                    <RoleGuard
+                      allowedRoles={["super_admin", "finance_manager"]}
+                      fallback={getStatusBadge(inv.status)}
                     >
-                      <option value="draft">Draft</option>
-                      <option value="issued">Issued</option>
-                      <option value="paid">Paid</option>
-                      <option value="overdue">Overdue</option>
-                      <option value="cancelled">Cancelled</option>
-                    </select>
+                      <select
+                        value={inv.status}
+                        disabled={isPending}
+                        onChange={(e) => handleStatusChange(inv.id, e.target.value as InvoiceStatus)}
+                        className="text-xs bg-zinc-900 border border-zinc-800 text-zinc-300 rounded px-2 py-1"
+                      >
+                        <option value="draft">Draft</option>
+                        <option value="issued">Issued</option>
+                        <option value="paid">Paid</option>
+                        <option value="overdue">Overdue</option>
+                        <option value="cancelled">Cancelled</option>
+                      </select>
+                    </RoleGuard>
                   </TableCell>
                   <TableCell className="text-right">
                     <Link

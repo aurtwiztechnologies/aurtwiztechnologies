@@ -3,6 +3,12 @@
 import React, { useState, useTransition } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
+import { RoleGuard } from "@/components/common/role-guard";
+import {
+  ScheduleFollowUpModal,
+  getDefaultFollowUpDateTime,
+  type FollowUpTargetPreset,
+} from "@/components/follow-ups/schedule-follow-up-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +35,7 @@ import {
   Trash2,
   CheckCircle2,
   Clock,
+  CalendarClock,
   Sparkles,
 } from "lucide-react";
 import {
@@ -38,18 +45,30 @@ import {
   deleteLead,
   type LeadRow,
 } from "@/lib/actions/leads";
+import type { FollowUpRow } from "@/lib/actions/follow-ups";
 import type { DivisionRow } from "@/lib/actions/divisions";
 import type { ServiceRow } from "@/lib/actions/services";
+import type { ProfileRow } from "@/lib/actions/team";
 import type { LeadStatus } from "@/types/database";
 
 interface LeadsClientProps {
   initialLeads: LeadRow[];
   divisions: DivisionRow[];
   services: ServiceRow[];
+  initialFollowUps?: FollowUpRow[];
+  profiles?: ProfileRow[];
 }
 
-export function LeadsClient({ initialLeads, divisions, services }: LeadsClientProps) {
+export function LeadsClient({
+  initialLeads,
+  divisions,
+  services,
+  initialFollowUps = [],
+  profiles = [],
+}: LeadsClientProps) {
   const [leads, setLeads] = useState<LeadRow[]>(initialLeads);
+  const [followUps, setFollowUps] = useState<FollowUpRow[]>(initialFollowUps);
+  const [followUpTarget, setFollowUpTarget] = useState<FollowUpTargetPreset | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDivision, setSelectedDivision] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
@@ -425,25 +444,60 @@ export function LeadsClient({ initialLeads, divisions, services }: LeadsClientPr
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-2">
+                      {(() => {
+                        const pendingFollowUps = followUps.filter(
+                          (f) =>
+                            f.lead_id === lead.id &&
+                            (f.status === "pending" || f.status === "rescheduled")
+                        ).length;
+                        return (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setFollowUpTarget({
+                                targetType: "lead",
+                                targetId: lead.id,
+                                divisionId: lead.division_id,
+                                defaultTitle: `Follow up with ${lead.first_name} ${lead.last_name}`,
+                                defaultScheduledAt: getDefaultFollowUpDateTime(),
+                              })
+                            }
+                            className="h-8 gap-1.5 text-xs text-blue-400 hover:text-blue-300 hover:border-blue-500/50"
+                          >
+                            <CalendarClock className="h-3.5 w-3.5" />
+                            <span>Follow-Up</span>
+                            {pendingFollowUps > 0 && (
+                              <span className="px-1 rounded bg-blue-500/20 text-[10px] font-mono">
+                                {pendingFollowUps}
+                              </span>
+                            )}
+                          </Button>
+                        );
+                      })()}
                       {lead.status !== "converted" && (
+                        <RoleGuard allowedRoles={["super_admin", "division_head", "sales_executive"]}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openConvertModal(lead)}
+                            className="h-8 gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/50"
+                          >
+                            <ArrowRightCircle className="h-3.5 w-3.5" />
+                            Convert
+                          </Button>
+                        </RoleGuard>
+                      )}
+                      <RoleGuard allowedRoles={["super_admin"]}>
                         <Button
                           size="sm"
-                          variant="outline"
-                          onClick={() => openConvertModal(lead)}
-                          className="h-8 gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/50"
+                          variant="ghost"
+                          onClick={() => handleDelete(lead.id)}
+                          className="h-8 w-8 p-0 text-zinc-500 hover:text-red-400"
                         >
-                          <ArrowRightCircle className="h-3.5 w-3.5" />
-                          Convert
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDelete(lead.id)}
-                        className="h-8 w-8 p-0 text-zinc-500 hover:text-red-400"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      </RoleGuard>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -669,6 +723,16 @@ export function LeadsClient({ initialLeads, divisions, services }: LeadsClientPr
           </div>
         </form>
       </Modal>
+
+      {/* SCHEDULE FOLLOW-UP MODAL */}
+      <ScheduleFollowUpModal
+        isOpen={!!followUpTarget}
+        onClose={() => setFollowUpTarget(null)}
+        divisions={divisions}
+        profiles={profiles}
+        presetTarget={followUpTarget}
+        onCreated={(fu) => setFollowUps((prev) => [fu, ...prev])}
+      />
     </div>
   );
 }

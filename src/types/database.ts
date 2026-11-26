@@ -15,6 +15,8 @@ export type Json =
 
 export type LeadStatus = "new" | "contacted" | "qualified" | "proposal_sent" | "converted" | "lost";
 export type DealStage = "discovery" | "demo" | "proposal" | "negotiation" | "won" | "lost";
+export type FollowUpChannel = "call" | "email" | "meeting" | "whatsapp" | "demo";
+export type FollowUpStatus = "pending" | "completed" | "cancelled" | "rescheduled";
 export type ProjectStatus = "planning" | "in_progress" | "review" | "completed" | "on_hold";
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 export type TaskStatus = "todo" | "in_progress" | "in_review" | "done" | "blocked";
@@ -276,6 +278,46 @@ export type Database = {
           updated_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["deals"]["Insert"]>;
+        Relationships: GenericRelationship[];
+      };
+      follow_ups: {
+        Row: {
+          id: string;
+          division_id: string;
+          lead_id: string | null;
+          deal_id: string | null;
+          client_id: string | null;
+          assigned_to: string | null;
+          created_by: string | null;
+          title: string;
+          channel: FollowUpChannel;
+          status: FollowUpStatus;
+          scheduled_at: string;
+          completed_at: string | null;
+          notes: string | null;
+          outcome: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          division_id: string;
+          lead_id?: string | null;
+          deal_id?: string | null;
+          client_id?: string | null;
+          assigned_to?: string | null;
+          created_by?: string | null;
+          title: string;
+          channel?: FollowUpChannel;
+          status?: FollowUpStatus;
+          scheduled_at: string;
+          completed_at?: string | null;
+          notes?: string | null;
+          outcome?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["follow_ups"]["Insert"]>;
         Relationships: GenericRelationship[];
       };
       projects: {

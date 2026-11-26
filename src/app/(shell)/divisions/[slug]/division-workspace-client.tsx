@@ -18,26 +18,46 @@ import {
   Plus,
 } from "lucide-react";
 import Link from "next/link";
+import { DivisionVerticalPanel } from "@/components/divisions/division-vertical-panel";
 import type { BusinessDivision } from "@/config/divisions";
 import type { ProjectRow } from "@/lib/actions/projects";
 import type { LeadRow } from "@/lib/actions/leads";
 import type { TaskRow } from "@/lib/actions/tasks";
 import type { ClientRow } from "@/lib/actions/clients";
+import type {
+  ProductRow,
+  OrderRow,
+  CampaignRow,
+  MediaProjectRow,
+  EsportsEventRow,
+} from "@/lib/actions/division-ops";
 
 interface DivisionWorkspaceClientProps {
   division: BusinessDivision;
+  divisionId?: string;
   projects: ProjectRow[];
   leads: LeadRow[];
   tasks: TaskRow[];
   clients: ClientRow[];
+  products?: ProductRow[];
+  orders?: OrderRow[];
+  campaigns?: CampaignRow[];
+  mediaProjects?: MediaProjectRow[];
+  esportsEvents?: EsportsEventRow[];
 }
 
 export function DivisionWorkspaceClient({
   division,
+  divisionId,
   projects,
   leads,
   tasks,
   clients,
+  products = [],
+  orders = [],
+  campaigns = [],
+  mediaProjects = [],
+  esportsEvents = [],
 }: DivisionWorkspaceClientProps) {
   const activeProjects = projects.filter(
     (p) => p.status === "in_progress" || p.status === "planning" || p.status === "review"
@@ -268,6 +288,19 @@ export function DivisionWorkspaceClient({
           </CardContent>
         </Card>
       </div>
+
+      {/* Division Specialized Operations (Marketplace, Marketing, Media, Esports) */}
+      <DivisionVerticalPanel
+        slug={division.slug}
+        divisionId={divisionId}
+        clients={clients}
+        projects={projects}
+        initialProducts={products}
+        initialOrders={orders}
+        initialCampaigns={campaigns}
+        initialMediaProjects={mediaProjects}
+        initialEsportsEvents={esportsEvents}
+      />
 
       {/* Leadership & Staffing Note */}
       <Card className="border-zinc-800/80 bg-zinc-950/40">

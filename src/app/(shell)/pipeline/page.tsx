@@ -2,6 +2,8 @@ import React from "react";
 import { getDeals } from "@/lib/actions/deals";
 import { getClients } from "@/lib/actions/clients";
 import { getDbDivisions } from "@/lib/actions/divisions";
+import { getFollowUps } from "@/lib/actions/follow-ups";
+import { getProfiles } from "@/lib/actions/team";
 import { PipelineClient } from "./pipeline-client";
 
 export const metadata = {
@@ -10,10 +12,12 @@ export const metadata = {
 };
 
 export default async function PipelinePage() {
-  const [deals, clients, divisions] = await Promise.all([
+  const [deals, clients, divisions, followUps, profiles] = await Promise.all([
     getDeals(),
     getClients({ status: "all" }),
     getDbDivisions(),
+    getFollowUps(),
+    getProfiles(),
   ]);
 
   return (
@@ -21,6 +25,8 @@ export default async function PipelinePage() {
       initialDeals={deals}
       clients={clients}
       divisions={divisions}
+      initialFollowUps={followUps}
+      profiles={profiles}
     />
   );
 }

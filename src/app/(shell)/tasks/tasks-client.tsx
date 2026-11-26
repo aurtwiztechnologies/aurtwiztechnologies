@@ -3,6 +3,7 @@
 import React, { useState, useTransition } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
+import { RoleGuard } from "@/components/common/role-guard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -189,10 +190,12 @@ export function TasksClient({
         breadcrumbs={[{ label: "Business" }, { label: "Tasks", current: true }]}
         badge={<Badge variant="outline">Execution Queue</Badge>}
         actions={
-          <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Create Task
-          </Button>
+          <RoleGuard allowedRoles={["super_admin", "division_head", "project_manager"]}>
+            <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
+              <Plus className="h-4 w-4" />
+              Create Task
+            </Button>
+          </RoleGuard>
         }
       />
 
@@ -369,14 +372,19 @@ export function TasksClient({
                     </select>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleDelete(task.id)}
-                      className="h-8 w-8 p-0 text-zinc-500 hover:text-red-400"
+                    <RoleGuard
+                      allowedRoles={["super_admin", "division_head", "project_manager"]}
+                      fallback={<span className="text-xs text-zinc-600">—</span>}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleDelete(task.id)}
+                        className="h-8 w-8 p-0 text-zinc-500 hover:text-red-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </RoleGuard>
                   </TableCell>
                 </TableRow>
               ))}

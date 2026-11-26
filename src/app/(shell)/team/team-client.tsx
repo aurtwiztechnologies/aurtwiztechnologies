@@ -3,6 +3,7 @@
 import React, { useState, useTransition } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
+import { RoleGuard } from "@/components/common/role-guard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -344,19 +345,24 @@ export function TeamClient({
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setSelectedProfile(profile);
-                          setSelectedNewRole(profile.role as SystemRole);
-                          setRoleUpdateError("");
-                        }}
-                        className="h-8 gap-1.5 text-xs text-zinc-300"
+                      <RoleGuard
+                        allowedRoles={["super_admin"]}
+                        fallback={<span className="text-xs text-zinc-600">—</span>}
                       >
-                        <Edit className="h-3 w-3" />
-                        Modify Role
-                      </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSelectedProfile(profile);
+                            setSelectedNewRole(profile.role as SystemRole);
+                            setRoleUpdateError("");
+                          }}
+                          className="h-8 gap-1.5 text-xs text-zinc-300"
+                        >
+                          <Edit className="h-3 w-3" />
+                          Modify Role
+                        </Button>
+                      </RoleGuard>
                     </TableCell>
                   </TableRow>
                 );

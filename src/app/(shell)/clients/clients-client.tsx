@@ -3,6 +3,7 @@
 import React, { useState, useTransition } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
+import { RoleGuard } from "@/components/common/role-guard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -157,10 +158,12 @@ export function ClientsClient({ initialClients, divisions }: ClientsClientProps)
         breadcrumbs={[{ label: "Business" }, { label: "Clients", current: true }]}
         badge={<Badge variant="outline">CRM Core</Badge>}
         actions={
-          <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Add Client Account
-          </Button>
+          <RoleGuard allowedRoles={["super_admin", "division_head", "sales_executive"]}>
+            <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
+              <Plus className="h-4 w-4" />
+              Add Client Account
+            </Button>
+          </RoleGuard>
         }
       />
 
@@ -350,14 +353,16 @@ export function ClientsClient({ initialClients, divisions }: ClientsClientProps)
                       >
                         Projects
                       </Link>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDelete(client.id)}
-                        className="h-8 w-8 p-0 text-zinc-500 hover:text-red-400"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      <RoleGuard allowedRoles={["super_admin", "division_head"]}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDelete(client.id)}
+                          className="h-8 w-8 p-0 text-zinc-500 hover:text-red-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </RoleGuard>
                     </div>
                   </TableCell>
                 </TableRow>

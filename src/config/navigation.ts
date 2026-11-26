@@ -1,3 +1,5 @@
+import type { SystemRole } from "@/config/roles";
+
 export interface NavItem {
   title: string;
   href: string;
@@ -5,6 +7,7 @@ export interface NavItem {
   badge?: string;
   badgeVariant?: "default" | "secondary" | "outline" | "success";
   description?: string;
+  allowedRoles?: SystemRole[];
 }
 
 export interface NavSection {
@@ -44,6 +47,12 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
         href: "/pipeline",
         icon: "GitBranch",
         description: "Deal stages, forecasting, and conversion rates",
+      },
+      {
+        title: "Follow-Ups",
+        href: "/follow-ups",
+        icon: "CalendarClock",
+        description: "Scheduled calls, meetings, and client follow-up queue",
       },
       {
         title: "Services",
@@ -127,12 +136,14 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
         href: "/finance/payments",
         icon: "CreditCard",
         description: "Inbound revenue, gateway logs, payment receipts",
+        allowedRoles: ["super_admin", "finance_manager"],
       },
       {
         title: "Invoices",
         href: "/finance/invoices",
         icon: "FileText",
         description: "Client invoices, recurring billing, and quotes",
+        allowedRoles: ["super_admin", "finance_manager", "division_head", "project_manager"],
       },
       {
         title: "Expenses",
@@ -161,6 +172,7 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
         href: "/reports",
         icon: "BarChart3",
         description: "Division performance, revenue breakdown, velocity",
+        allowedRoles: ["super_admin", "division_head", "finance_manager"],
       },
     ],
   },
@@ -171,8 +183,6 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
         title: "Notifications",
         href: "/notifications",
         icon: "Bell",
-        badge: "3",
-        badgeVariant: "default",
         description: "System alerts, project mentions, and audit updates",
       },
       {

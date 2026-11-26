@@ -3,6 +3,7 @@
 import React, { useState, useTransition } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
+import { RoleGuard } from "@/components/common/role-guard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +47,14 @@ export function PaymentsClient({ initialPayments, invoices }: PaymentsClientProp
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [isPending, startTransition] = useTransition();
 
+  const buildNewPaymentForm = () => ({
+    invoice_id: invoices[0]?.id || "",
+    amount: invoices[0]?.total_amount ? String(invoices[0].total_amount) : "5000",
+    payment_method: "Wire Transfer",
+    transaction_reference: `TXN-${Date.now().toString().slice(-6)}`,
+    notes: "",
+  });
+
   // Record Payment Modal
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -53,9 +62,15 @@ export function PaymentsClient({ initialPayments, invoices }: PaymentsClientProp
     invoice_id: invoices[0]?.id || "",
     amount: invoices[0]?.total_amount ? String(invoices[0].total_amount) : "5000",
     payment_method: "Wire Transfer",
-    transaction_reference: `TXN-${Date.now().toString().slice(-6)}`,
+    transaction_reference: "",
     notes: "",
   });
+
+  const openCreateModal = () => {
+    setCreateError("");
+    setFormData(buildNewPaymentForm());
+    setIsCreateOpen(true);
+  };
 
   const filteredPayments = payments.filter((p) => {
     const matchesSearch =
@@ -114,13 +129,7 @@ export function PaymentsClient({ initialPayments, invoices }: PaymentsClientProp
       } else if (res.payment) {
         setPayments((prev) => [res.payment!, ...prev]);
         setIsCreateOpen(false);
-        setFormData({
-          invoice_id: invoices[0]?.id || "",
-          amount: "5000",
-          payment_method: "Wire Transfer",
-          transaction_reference: `TXN-${Date.now().toString().slice(-6)}`,
-          notes: "",
-        });
+        setFormData(buildNewPaymentForm());
       }
     });
   };
@@ -133,10 +142,12 @@ export function PaymentsClient({ initialPayments, invoices }: PaymentsClientProp
         breadcrumbs={[{ label: "Finance" }, { label: "Payments", current: true }]}
         badge={<Badge variant="outline">Treasury</Badge>}
         actions={
-          <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Record Payment Receipt
-          </Button>
+          <RoleGuard allowedRoles={["super_admin", "finance_manager"]}>
+            <Button onClick={openCreateModal} className="gap-2">
+              <Plus className="h-4 w-4" />
+              Record Payment Receipt
+            </Button>
+          </RoleGuard>
         }
       />
 
@@ -215,7 +226,7 @@ export function PaymentsClient({ initialPayments, invoices }: PaymentsClientProp
             payments.length === 0
               ? {
                   label: "Record First Payment",
-                  onClick: () => setIsCreateOpen(true),
+                  onClick: openCreateModal,
                 }
               : undefined
           }

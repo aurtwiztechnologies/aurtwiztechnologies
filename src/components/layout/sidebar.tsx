@@ -5,6 +5,7 @@ import Link from "next/link";
 import { NAVIGATION_SECTIONS } from "@/config/navigation";
 import { BRAND_CONFIG } from "@/config/brand";
 import { SidebarItem } from "./sidebar-item";
+import { RoleGuard } from "@/components/common/role-guard";
 import { ShieldCheck } from "lucide-react";
 
 interface SidebarProps {
@@ -55,13 +56,19 @@ export function Sidebar({ onItemClick, className }: SidebarProps) {
               {section.title}
             </div>
             <div className="space-y-0.5">
-              {section.items.map((item) => (
-                <SidebarItem
-                  key={item.href}
-                  item={item}
-                  onClick={onItemClick}
-                />
-              ))}
+              {section.items.map((item) =>
+                item.allowedRoles ? (
+                  <RoleGuard key={item.href} allowedRoles={item.allowedRoles}>
+                    <SidebarItem item={item} onClick={onItemClick} />
+                  </RoleGuard>
+                ) : (
+                  <SidebarItem
+                    key={item.href}
+                    item={item}
+                    onClick={onItemClick}
+                  />
+                )
+              )}
             </div>
           </div>
         ))}

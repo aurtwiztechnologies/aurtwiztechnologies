@@ -20,11 +20,19 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
+  const pathname = request.nextUrl.pathname;
+  const isPublicRoute = PUBLIC_ROUTES.some((route) => pathname.startsWith(route));
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
-  // If Supabase credentials are not configured, allow request through during local offline setup
+  // Fail closed on protected routes if Supabase credentials are missing
   if (!supabaseUrl || !supabaseAnonKey) {
+    if (!isPublicRoute) {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("error", "Authentication service is not configured.");
+      return NextResponse.redirect(loginUrl);
+    }
     return response;
   }
 
@@ -44,9 +52,6 @@ export async function updateSession(request: NextRequest) {
       },
     },
   });
-
-  const pathname = request.nextUrl.pathname;
-  const isPublicRoute = PUBLIC_ROUTES.some((route) => pathname.startsWith(route));
 
   let user = null;
   try {

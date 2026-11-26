@@ -3,6 +3,12 @@
 import React, { useState, useTransition } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
+import { RoleGuard } from "@/components/common/role-guard";
+import {
+  ScheduleFollowUpModal,
+  getDefaultFollowUpDateTime,
+  type FollowUpTargetPreset,
+} from "@/components/follow-ups/schedule-follow-up-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +20,7 @@ import {
   Percent,
   Plus,
   Calendar,
+  CalendarClock,
   Building2,
   Trash2,
   CheckCircle2,
@@ -27,14 +34,18 @@ import {
   deleteDeal,
   type DealRow,
 } from "@/lib/actions/deals";
+import type { FollowUpRow } from "@/lib/actions/follow-ups";
 import type { ClientRow } from "@/lib/actions/clients";
 import type { DivisionRow } from "@/lib/actions/divisions";
+import type { ProfileRow } from "@/lib/actions/team";
 import type { DealStage } from "@/types/database";
 
 interface PipelineClientProps {
   initialDeals: DealRow[];
   clients: ClientRow[];
   divisions: DivisionRow[];
+  initialFollowUps?: FollowUpRow[];
+  profiles?: ProfileRow[];
 }
 
 const STAGES: { id: DealStage; label: string; color: string }[] = [
@@ -46,8 +57,16 @@ const STAGES: { id: DealStage; label: string; color: string }[] = [
   { id: "lost", label: "Closed Lost", color: "border-zinc-700 text-zinc-500" },
 ];
 
-export function PipelineClient({ initialDeals, clients, divisions }: PipelineClientProps) {
+export function PipelineClient({
+  initialDeals,
+  clients,
+  divisions,
+  initialFollowUps = [],
+  profiles = [],
+}: PipelineClientProps) {
   const [deals, setDeals] = useState<DealRow[]>(initialDeals);
+  const [followUps, setFollowUps] = useState<FollowUpRow[]>(initialFollowUps);
+  const [followUpTarget, setFollowUpTarget] = useState<FollowUpTargetPreset | null>(null);
   const [selectedDivision, setSelectedDivision] = useState<string>("all");
   const [isPending, startTransition] = useTransition();
 
@@ -163,10 +182,12 @@ export function PipelineClient({ initialDeals, clients, divisions }: PipelineCli
         breadcrumbs={[{ label: "Business" }, { label: "Sales Pipeline", current: true }]}
         badge={<Badge variant="outline">Revenue Engine</Badge>}
         actions={
-          <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            New Deal Opportunity
-          </Button>
+          <RoleGuard allowedRoles={["super_admin", "division_head", "sales_executive"]}>
+            <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
+              <Plus className="h-4 w-4" />
+              New Deal Opportunity
+            </Button>
+          </RoleGuard>
         }
       />
 
@@ -287,12 +308,14 @@ export function PipelineClient({ initialDeals, clients, divisions }: PipelineCli
                           <h4 className="text-xs font-semibold text-zinc-100 line-clamp-2">
                             {deal.title}
                           </h4>
-                          <button
-                            onClick={() => handleDelete(deal.id)}
-                            className="text-zinc-600 hover:text-red-400 p-0.5"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
+                          <RoleGuard allowedRoles={["super_admin", "division_head", "sales_executive"]}>
+                            <button
+                              onClick={() => handleDelete(deal.id)}
+                              className="text-zinc-600 hover:text-red-400 p-0.5"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </RoleGuard>
                         </div>
 
                         <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
@@ -327,6 +350,39 @@ export function PipelineClient({ initialDeals, clients, divisions }: PipelineCli
                               </option>
                             ))}
                           </select>
+                        </div>
+
+                        <div className="pt-1 border-t border-zinc-800/50 flex items-center justify-between">
+                          {(() => {
+                            const pendingFollowUps = followUps.filter(
+                              (f) =>
+                                f.deal_id === deal.id &&
+                                (f.status === "pending" || f.status === "rescheduled")
+                            ).length;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFollowUpTarget({
+                                    targetType: "deal",
+                                    targetId: deal.id,
+                                    divisionId: deal.division_id,
+                                    clientId: deal.client_id,
+                                    defaultTitle: `Deal follow-up: ${deal.title}`,
+                                    defaultScheduledAt: getDefaultFollowUpDateTime(),
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 text-[10px] text-blue-400 hover:text-blue-300 transition-colors"
+                              >
+                                <CalendarClock className="h-3 w-3" />
+                                <span>
+                                  {pendingFollowUps > 0
+                                    ? `${pendingFollowUps} Follow-Up${pendingFollowUps > 1 ? "s" : ""}`
+                                    : "Schedule Follow-Up"}
+                                </span>
+                              </button>
+                            );
+                          })()}
                         </div>
                       </div>
                     ))
@@ -444,6 +500,16 @@ export function PipelineClient({ initialDeals, clients, divisions }: PipelineCli
           </div>
         </form>
       </Modal>
+
+      {/* SCHEDULE FOLLOW-UP MODAL */}
+      <ScheduleFollowUpModal
+        isOpen={!!followUpTarget}
+        onClose={() => setFollowUpTarget(null)}
+        divisions={divisions}
+        profiles={profiles}
+        presetTarget={followUpTarget}
+        onCreated={(fu) => setFollowUps((prev) => [fu, ...prev])}
+      />
     </div>
   );
 }
