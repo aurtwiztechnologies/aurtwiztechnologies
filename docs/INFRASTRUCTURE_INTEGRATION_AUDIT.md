@@ -3,7 +3,7 @@
 **Organization:** Aurtwiz Technologies  
 **Project:** AURTWIZ BUSINESS OS (`agencyos-crm`)  
 **Initial Audit Date:** 2026-11-25  
-**Re-Verification Date:** 2026-11-26  
+**Re-Verification Date:** 2026-11-27  
 **Audit Scope:** Local Application, GitHub Repository, Supabase Project, Database Migrations, Environment Configuration  
 
 ---
@@ -12,11 +12,11 @@
 
 | Audit Category | Status | Verified Summary |
 |---|---|---|
-| **1. GitHub Repository & Version Control** | **PASS (Ready to Push Latest)** | Connected to `aurtwiztechnologies/aurtwiztechnologies` (`main`); `.git/config` plaintext PAT scrubbed and rotated; `.env.local` excluded via `.gitignore`; `.github/workflows/ci.yml` configured (`tsc`, `lint`, `build`). |
-| **2. Supabase Project & Live Database** | **PASS** | Live project `eedvoflbomoqiheojogk.supabase.co` active; **22** tables verified (`divisions: 7`, `roles: 6`, `services: 31`, `follow_ups` with `4` RLS policies, `profiles: 1` `super_admin`); `disable_signup: true` enforced; anonymous PostgREST reads return `0` rows. (Optional: link Supabase CLI locally for `supabase_migrations` history). |
+| **1. GitHub Repository & Version Control** | **PASS** | Connected to `aurtwiztechnologies/aurtwiztechnologies` (`main`); `.git/config` plaintext PAT scrubbed and rotated; `.env.local` excluded via `.gitignore`; `.github/workflows/ci.yml` (`tsc`, `lint`, `build`) and `.github/workflows/supabase-migrations.yml` configured. |
+| **2. Supabase Project & Live Database** | **PASS** | Live project `eedvoflbomoqiheojogk` (`Postgres 17`, `ap-southeast-2`, `ACTIVE_HEALTHY`) verified via Supabase MCP: **22/22 `public` tables** with **`rls_enabled: true`** (`divisions: 7`, `roles: 6`, `services: 31`, `follow_ups` with `4` RLS policies, `profiles: 1` `super_admin`), `disable_signup: true` enforced, and anonymous PostgREST reads return `0` rows. |
 | **3. Local Application & Auth Architecture** | **PASS** | Upgraded to `next@16.4.6`; browser client migrated to `@supabase/ssr` `createBrowserClient`; migrated to fail-closed `src/proxy.ts` + `requireRouteRole` server guards; security headers active in `next.config.ts`; live Realtime notifications + vertical division ops + client/project detail views implemented; `0` TS errors, **0 ESLint errors, 0 ESLint warnings**, `30/30` production build routes pass. |
-| **4. Database Migration Synchronization** | **PASS** | Canonical `docs/supabase-schema.sql` includes `public.follow_ups` matching live schema (`20261116153000_aurtwiz_core_schema.sql`, `20261126144500_add_follow_ups.sql`, `20261126150000_seed_services.sql` + rollbacks). |
-| **5. Environment Configuration & Cloud Host** | **PARTIALLY READY (Host Pending)** | `.env.local` and `.env.example` include `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `NEXT_PUBLIC_SITE_URL`. External cloud hosting (Vercel), production SSL domain, and branded SMTP remain pending until deployment. |
+| **4. Database Migration Synchronization** | **PASS** | Live `supabase_migrations` verified via Supabase MCP: all **3 migrations** (`20261116153000_aurtwiz_core_schema`, `20261126144500_add_follow_ups`, `20261126150000_seed_services`) match repository files. Automated GitHub Actions sync workflow added in `.github/workflows/supabase-migrations.yml`. |
+| **5. Environment Configuration & Cloud Host** | **PARTIALLY READY (Host Pending)** | `.env.local` and `.env.example` include `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `NEXT_PUBLIC_SITE_URL`. External cloud hosting (Vercel), production SSL domain, branded SMTP, and GitHub Actions Supabase secrets (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`) remain external setup steps. |
 
 ---
 
@@ -35,8 +35,11 @@
 
 ---
 
-## Remaining Non-Code Production Prerequisites
+## Remaining Non-Code Production Prerequisites & Advisories
 
-1. **Cloud Deployment (Step 16):** Deploy `main` to Vercel (or Node hosting), set production env vars (`NEXT_PUBLIC_SITE_URL`, Supabase URL/keys, `SUPABASE_SERVICE_ROLE_KEY`), and attach custom SSL domain.
-2. **Production SMTP Provider:** Configure Resend / SendGrid / AWS SES in Supabase Auth for custom-domain staff invite (`inviteTeamMember`) and password reset emails.
-3. **Optional Supabase CLI Link:** Run `supabase link --project-ref eedvoflbomoqiheojogk` if automated CLI migration deployments via GitHub Actions are desired in the future.
+1. **GitHub <-> Supabase Auth Secrets / Dashboard App:**
+   - Add `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` (plus `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`) under GitHub repository **Settings > Secrets and variables > Actions** so `.github/workflows/supabase-migrations.yml` pushes new migrations automatically on merge to `main`.
+   - Confirm native GitHub App repository binding (`aurtwiztechnologies/aurtwiztechnologies`) under **Supabase Dashboard > Project Settings > Integrations > GitHub**.
+2. **Cloud Deployment (Step 16):** Deploy `main` to Vercel (or Node hosting), set production env vars (`NEXT_PUBLIC_SITE_URL`, Supabase URL/keys, `SUPABASE_SERVICE_ROLE_KEY`), and attach custom SSL domain.
+3. **Production SMTP Provider:** Configure Resend / SendGrid / AWS SES in Supabase Auth for custom-domain staff invite (`inviteTeamMember`) and password reset emails.
+4. **Supabase Security Advisors (`get_advisors`):** Optionally enable **Leaked Password Protection** in Supabase Auth settings and review `REVOKE EXECUTE ON FUNCTION ... FROM anon` for `public` `SECURITY DEFINER` trigger functions (`handle_new_user`, `handle_updated_at`, `protect_profile_privileged_fields`, `rls_auto_enable`) where public RPC access is unnecessary.
